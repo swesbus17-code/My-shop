@@ -1,0 +1,751 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ProShop -- Demo Selling Site</title>
+  <style>
+    /* Professional-ish responsive design (no external libs) */
+    :root{
+      --bg:#f5f7fb;
+      --card:#ffffff;
+      --muted:#6b7280;
+      --accent:#0ea5e9;
+      --accent-2:#2563eb;
+      --success:#10b981;
+      --danger:#ef4444;
+      --radius:12px;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    html,body{height:100%;margin:0;background:var(--bg);color:#041025}
+    .wrap{max-width:1100px;margin:16px auto;padding:12px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:52px;height:52px;border-radius:10px;background:linear-gradient(135deg,var(--accent-2),#06b6d4);display:flex;align-items:center;justify-content:center;color:white;font-weight:700}
+    h1{font-size:18px;margin:0}
+    .controls{display:flex;gap:8px;align-items:center}
+    .search input, .select{padding:10px;border-radius:10px;border:1px solid #e6eef7}
+    .btn{background:var(--accent-2);color:white;padding:9px 12px;border-radius:10px;border:none;cursor:pointer}
+    .btn.ghost{background:transparent;border:1px solid rgba(37,99,235,0.12);color:var(--accent-2)}
+    main{display:grid;grid-template-columns:1fr 360px;gap:16px;margin-top:14px}
+    .panel{background:var(--card);padding:14px;border-radius:var(--radius);box-shadow:0 8px 24px rgba(4,16,37,0.06)}
+
+    /* products grid */
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+    .prod{display:flex;flex-direction:column;gap:10px;border-radius:10px;padding:10px}
+    .prod img{height:150px;border-radius:8px;object-fit:cover}
+    .meta{font-size:13px;color:var(--muted)}
+    .price{font-weight:700}
+
+    /* cart */
+    .cart-list{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto}
+    .cart-item{display:flex;gap:8px;align-items:center;border-radius:8px;padding:8px;border:1px solid #f1f5f9}
+    .cart-item img{width:58px;height:58px;object-fit:cover;border-radius:8px}
+
+    /* admin ui small */
+    .admin-panel{display:flex;flex-direction:column;gap:8px}
+    .row{display:flex;gap:8px}
+    input, textarea, select{padding:10px;border-radius:8px;border:1px solid #e6eef7;font-size:14px;width:100%}
+    .muted{color:var(--muted);font-size:13px}
+
+    footer{text-align:center;margin-top:14px;color:var(--muted);font-size:13px}
+
+    /* modal */
+    .modal{position:fixed;inset:0;background:rgba(2,6,23,0.45);display:flex;align-items:center;justify-content:center;z-index:999}
+    .modal-card{width:92%;max-width:640px;background:var(--card);padding:16px;border-radius:12px}
+
+    /* responsive */
+    @media (max-width:900px){main{grid-template-columns:1fr} .panel{margin-bottom:12px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">PS</div>
+        <div>
+          <h1>ProShop -- Demo Selling Site</h1>
+          <div class="muted">Single-file demo • Frontend-ready (no real payments)</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <input id="search" placeholder="Search products..." style="min-width:180px"/>
+        <select id="category-filter" class="select">
+          <option value="">All categories</option>
+        </select>
+        <button id="open-admin" class="btn ghost">Admin</button>
+        <button id="view-cart" class="btn">View Cart (<span id="cart-count">0</span>)</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- PRODUCTS -->
+      <section class="panel" aria-label="Products">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <h2 style="margin:0">Products</h2>
+          <div class="muted">Showing <span id="results-count">0</span></div>
+        </div>
+
+        <div id="products" class="grid"></div>
+      </section>
+
+      <!-- CART & CHECKOUT -->
+      <aside class="panel" id="cart-panel">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3 style="margin:0">Your Cart</h3>
+          <div class="muted">Orders saved locally</div>
+        </div>
+
+        <div class="cart-list" id="cart-items" style="margin-top:12px">
+          <div class="muted">Cart is empty</div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+          <div>
+            <div class="muted">Subtotal</div>
+            <div id="subtotal" style="font-weight:700">$0.00</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <button id="checkout" class="btn">Checkout</button>
+            <button id="export-orders" class="btn ghost">Export Orders (CSV)</button>
+          </div>
+        </div>
+
+        <hr style="margin:12px 0"/>
+
+        <div>
+          <div class="muted">Quick settings</div>
+          <div style="display:flex;gap:6px;margin-top:8px">
+            <button id="clear-products" class="btn ghost">Reset Products (demo)</button>
+            <button id="clear-orders" class="btn ghost">Clear Orders</button>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <footer>© ProShop Demo -- Save as full-shop.html and open in browser. Admin PIN is <code>1234</code>.</footer>
+  </div>
+
+  <!-- modal root -->
+  <div id="modal-root"></div>
+
+  <script>
+/* ---------------------------
+   STORAGE KEYS & SAMPLE DATA
+   --------------------------- */
+const PRODUCTS_KEY = 'proshop_products_v1'
+const CART_KEY = 'proshop_cart_v1'
+const ORDERS_KEY = 'proshop_orders_v1'
+
+// default categories & products
+const defaultCategories = ['Clothing','Accessories','Footwear']
+const defaultProducts = [
+  {id:'p1', title:'Classic T-Shirt', price:29.99, category:'Clothing', img:'https://via.placeholder.com/600x400?text=T-Shirt', desc:'100% cotton, comfy fit', inventory:20},
+  {id:'p2', title:'Stylish Cap', price:12.50, category:'Accessories', img:'https://via.placeholder.com/600x400?text=Cap', desc:'Adjustable cap for everyday use', inventory:30},
+  {id:'p3', title:'Sport Shoes', price:79.00, category:'Footwear', img:'https://via.placeholder.com/600x400?text=Shoes', desc:'Lightweight running shoes', inventory:10},
+]
+
+// persistence
+function loadJSON(key, fallback){ try{ const r = localStorage.getItem(key); return r ? JSON.parse(r) : fallback } catch(e){ return fallback } }
+function saveJSON(key,obj){ localStorage.setItem(key, JSON.stringify(obj)) }
+
+let categories = loadJSON('proshop_categories_v1', defaultCategories.slice())
+let products = loadJSON(PRODUCTS_KEY, defaultProducts.slice())
+let cart = loadJSON(CART_KEY, {})
+let orders = loadJSON(ORDERS_KEY, [])
+
+/* ---------------------------
+   UTILITIES
+   --------------------------- */
+const fmt = n => 'GH₵' + Number(n).toFixed(2)
+function uid(prefix='id'){ return prefix + Date.now() + Math.floor(Math.random()*999) }
+
+/* ---------------------------
+   RENDERING: CATEGORIES
+   --------------------------- */
+const catFilter = document.getElementById('category-filter')
+function renderCategories(){
+  catFilter.innerHTML = '<option value=\"\">All categories</option>'
+  categories.forEach(c=>{
+    const opt = document.createElement('option'); opt.value = c; opt.textContent = c; catFilter.appendChild(opt)
+  })
+}
+renderCategories()
+
+/* ---------------------------
+   RENDER PRODUCTS
+   --------------------------- */
+const productsEl = document.getElementById('products')
+const resultsCount = document.getElementById('results-count')
+
+function renderProducts(list = products){
+  productsEl.innerHTML = ''
+  resultsCount.textContent = list.length
+  if(list.length === 0){ productsEl.innerHTML = '<div class=\"muted\">No products found</div>'; return }
+  list.forEach(p=>{
+    const el = document.createElement('div'); el.className = 'prod panel'
+    el.innerHTML = `
+      <img src="${p.img}" alt="${escapeHtml(p.title)}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+        <div>
+          <div style="font-weight:700">${escapeHtml(p.title)}</div>
+          <div class="meta">${escapeHtml(p.desc || '')}</div>
+        </div>
+        <div style="text-align:right">
+          <div class="price">${fmt(p.price)}</div>
+          <div class="meta" style="margin-top:6px">${escapeHtml(p.category || '')}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:space-between;align-items:center">
+        <div class="muted">Stock: ${p.inventory ?? '--'}</div>
+        <div>
+          <button class="btn" data-id="${p.id}" data-action="add">Add</button>
+          <button class="btn ghost" data-id="${p.id}" data-action="view">View</button>
+        </div>
+      </div>
+    `
+    productsEl.appendChild(el)
+  })
+}
+
+/* ---------------------------
+   SEARCH & FILTER
+   --------------------------- */
+document.getElementById('search').addEventListener('input', (e)=>{
+  const q = e.target.value.trim().toLowerCase()
+  applyFilters()
+})
+catFilter.addEventListener('change', applyFilters)
+
+function applyFilters(){
+  const q = document.getElementById('search').value.trim().toLowerCase()
+  const cat = catFilter.value
+  let filtered = products.filter(p=>{
+    const inQ = !q || (p.title + ' ' + (p.desc||'')).toLowerCase().includes(q)
+    const inCat = !cat || p.category === cat
+    return inQ && inCat
+  })
+  renderProducts(filtered)
+}
+applyFilters()
+
+/* ---------------------------
+   CART
+   --------------------------- */
+const cartItemsEl = document.getElementById('cart-items')
+const subtotalEl = document.getElementById('subtotal')
+const cartCountEl = document.getElementById('cart-count')
+
+function cartTotals(){
+  let qty = 0, total = 0
+  Object.values(cart).forEach(it=>{ qty += it.qty; total += it.qty * it.price })
+  return {qty, total}
+}
+
+function renderCart(){
+  cartItemsEl.innerHTML = ''
+  const items = Object.values(cart)
+  if(items.length === 0){ cartItemsEl.innerHTML = '<div class=\"muted\">Cart is empty</div>' }
+  items.forEach(it=>{
+    const row = document.createElement('div'); row.className = 'cart-item'
+    row.innerHTML = `
+      <img src="${it.img}" alt="${escapeHtml(it.title)}">
+      <div style="flex:1">
+        <div style="font-weight:700">${escapeHtml(it.title)}</div>
+        <div class="muted">${fmt(it.price)} · qty ${it.qty}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="display:flex;gap:6px">
+          <button class="btn ghost" data-id="${it.id}" data-action="minus">-</button>
+          <button class="btn" data-id="${it.id}" data-action="plus">+</button>
+        </div>
+        <button class="btn ghost" data-id="${it.id}" data-action="remove">Remove</button>
+      </div>
+    `
+    cartItemsEl.appendChild(row)
+  })
+  const totals = cartTotals()
+  subtotalEl.textContent = fmt(totals.total)
+  cartCountEl.textContent = totals.qty
+  saveJSON(CART_KEY, cart)
+}
+
+function addToCart(productId, qty=1){
+  const p = products.find(x=>x.id === productId)
+  if(!p) return
+  if(!cart[productId]) cart[productId] = {...p, qty:0}
+  cart[productId].qty = Math.min((cart[productId].qty || 0) + qty, p.inventory ?? 9999)
+  saveJSON(CART_KEY, cart)
+  renderCart()
+  toast('Added to cart')
+}
+
+productsEl.addEventListener('click', (e)=>{
+  const btn = e.target.closest('button')
+  if(!btn) return
+  const id = btn.dataset.id
+  const action = btn.dataset.action
+  if(action === 'add'){ addToCart(id) }
+  if(action === 'view'){ openProductModal(id) }
+})
+
+cartItemsEl.addEventListener('click', (e)=>{
+  const btn = e.target.closest('button')
+  if(!btn) return
+  const id = btn.dataset.id
+  const action = btn.dataset.action
+  if(!id) return
+  if(action === 'plus'){ cart[id].qty++; if(products.find(p=>p.id===id).inventory) cart[id].qty = Math.min(cart[id].qty, products.find(p=>p.id===id).inventory) }
+  if(action === 'minus'){ cart[id].qty = Math.max(0, cart[id].qty - 1); if(cart[id].qty === 0) delete cart[id] }
+  if(action === 'remove'){ delete cart[id] }
+  saveJSON(CART_KEY, cart)
+  renderCart()
+})
+
+/* ---------------------------
+   CHECKOUT FLOW (Modal)
+   --------------------------- */
+document.getElementById('checkout').addEventListener('click', ()=>{
+  if(Object.keys(cart).length === 0){ alert('Cart is empty'); return }
+  openCheckoutModal()
+})
+
+function openCheckoutModal(){
+  const totals = cartTotals()
+  const modal = makeModal(`
+    <div style="display:flex;gap:10px;flex-direction:column">
+      <h3>Checkout -- ${fmt(totals.total)}</h3>
+      <form id="checkout-form">
+        <div class="row">
+          <input name="name" placeholder="Full name" required />
+          <input name="email" placeholder="Email" type="email" required />
+        </div>
+        <div style="margin-top:8px;">
+          <input name="address" placeholder="Shipping address" required />
+        </div>
+
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+          <label style="display:flex;gap:8px;align-items:center">
+            <input type="radio" name="pay_method" value="mm" checked> Pay with Mobile Money
+          </label>
+          <label style="display:flex;gap:8px;align-items:center">
+            <input type="radio" name="pay_method" value="whatsapp"> Send order by WhatsApp
+          </label>
+        </div>
+
+        <div id="mm-fields" style="margin-top:8px">
+          <div class="muted">Mobile Money (demo): choose provider & phone</div>
+          <div class="row" style="margin-top:6px">
+            <select name="mm_provider" required>
+              <option value="MTN">MTN MobileMoney</option>
+              <option value="Vodafone">Vodafone Cash</option>
+              <option value="AirtelTigo">AirtelTigo Money</option>
+            </select>
+            <input name="mm_phone" placeholder="Mobile number (e.g. 0244xxxxxx)" required />
+          </div>
+        </div>
+
+        <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end">
+          <button type="button" id="cancel" class="btn ghost">Cancel</button>
+          <button type="submit" class="btn">Place order</button>
+        </div>
+      </form>
+    </div>
+  `)
+
+  const form = modal.querySelector('#checkout-form')
+  const mmFields = modal.querySelector('#mm-fields')
+  // toggle mm fields when method change
+  form.pay_method && form.pay_method.forEach(r=> r.addEventListener('change', ()=>{
+    if(form.pay_method.value === 'mm') mmFields.style.display = 'block'
+    else mmFields.style.display = 'none'
+  }))
+
+  modal.querySelector('#cancel').addEventListener('click', ()=> modal.remove())
+
+  form.addEventListener('submit', (ev)=>{
+    ev.preventDefault()
+    const f = new FormData(form)
+    const order = {
+      id: 'ORD' + Date.now(),
+      name: f.get('name'),
+      email: f.get('email'),
+      address: f.get('address'),
+      items: cart,
+      total: cartTotals().total,
+      createdAt: new Date().toISOString()
+    }
+
+    // payment method
+    const method = f.get('pay_method')
+    if(method === 'mm'){
+      // DEMO: simulate mobile money flow
+      const provider = f.get('mm_provider'); const phone = f.get('mm_phone')
+      // Save order as 'pending' and then simulate success
+      order.payment = {method:'MobileMoney', provider, phone, status:'pending'}
+      orders.push(order); saveJSON(ORDERS_KEY, orders)
+      // In production: send order to your server and call payment provider (Flutterwave/Paystack)
+      // Example (frontend): fetch('/api/create_payment', {method:'POST', body: JSON.stringify(order)})...
+      modal.remove()
+      // Show demo instructions for user
+      makeModal(`<div class="modal-card"><h3>Mobile Money (demo)</h3>
+        <p class="muted">To complete payment (demo): dial your provider's USSD or use your wallet app and send <strong>${fmt(order.total)}</strong> to merchant phone <strong>+233 24 000 0000</strong> (replace with your merchant phone in production).</p>
+        <p>Order ID: <code>${order.id}</code></p>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button id="close" class="btn">Done</button>
+        </div>
+      </div>`).querySelector('#close').addEventListener('click', ()=>{ document.querySelector('.modal')?.remove(); cart = {}; saveJSON(CART_KEY, cart); renderCart(); toast('Order saved (demo)') })
+    } else {
+      // WhatsApp flow: prefilled message
+      const waMsg = buildWhatsAppMessage(order)
+      const waPhone = prompt('Enter vendor WhatsApp number (e.g. 233501234567) or leave blank to open WhatsApp:', '') || ''
+      // Save order locally (status: sent/created)
+      order.payment = {method:'WhatsApp', status:'sent'}
+      orders.push(order); saveJSON(ORDERS_KEY, orders)
+      modal.remove()
+      // open WhatsApp web/mobile link
+      const url = 'https://wa.me/' + encodeURIComponent(waPhone) + '?text=' + encodeURIComponent(waMsg)
+      window.open(url, '_blank')
+      cart = {}; saveJSON(CART_KEY, cart); renderCart(); toast('Order prepared for WhatsApp')
+    }
+  })
+}
+
+/* ---------------------------
+   WhatsApp message builder
+   --------------------------- */
+function buildWhatsAppMessage(order){
+  let lines = []
+  lines.push(`New order ${order.id}`)
+  lines.push(`Name: ${order.name}`)
+  lines.push(`Address: ${order.address}`)
+  lines.push('')
+  lines.push('Items:')
+  Object.values(order.items).forEach(it => {
+    lines.push(`${it.title} x ${it.qty} -- ${fmt(it.price * it.qty)}`)
+  })
+  lines.push('')
+  lines.push(`Total: ${fmt(order.total)}`)
+  lines.push('')
+  lines.push('Please confirm payment & shipping details. Thank you.')
+  return lines.join('\n')
+}
+
+/* ---------------------------
+   Product Quick View Modal
+   --------------------------- */
+function openProductModal(id){
+  const p = products.find(x=>x.id === id)
+  if(!p) return
+  const modal = makeModal(`
+    <div class="modal-card">
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <div style="flex:1;min-width:200px"><img src="${p.img}" style="width:100%;height:220px;object-fit:cover;border-radius:8px" /></div>
+        <div style="flex:1;min-width:200px">
+          <h3 style="margin-top:0">${escapeHtml(p.title)}</h3>
+          <div class="meta">${escapeHtml(p.desc || '')}</div>
+          <div style="font-weight:700;margin-top:8px">${fmt(p.price)}</div>
+          <div class="muted">Category: ${escapeHtml(p.category)}</div>
+          <div style="margin-top:12px;display:flex;gap:8px">
+            <button id="q-add" class="btn">Add to cart</button>
+            <button id="q-wa" class="btn ghost">Send via WhatsApp</button>
+            <button id="q-close" class="btn ghost">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `)
+
+  modal.querySelector('#q-add').addEventListener('click', ()=>{ addToCart(p.id); modal.remove() })
+  modal.querySelector('#q-close').addEventListener('click', ()=> modal.remove())
+  modal.querySelector('#q-wa').addEventListener('click', ()=>{
+    const o = { id: 'TMP'+Date.now(), name:'', address:'', items: {[p.id]:{...p, qty:1}}, total: p.price }
+    const msg = buildWhatsAppMessage(o)
+    const phone = prompt('Vendor WhatsApp number (e.g. 233501234567)') || ''
+    const url = 'https://wa.me/' + encodeURIComponent(phone) + '?text=' + encodeURIComponent(msg)
+    window.open(url,'_blank')
+  })
+}
+
+/* ---------------------------
+   ADMIN PANEL (client-side PIN)
+   --------------------------- */
+document.getElementById('open-admin').addEventListener('click', ()=>{
+  const pin = prompt('Enter admin PIN')
+  if(pin !== '1234'){ alert('Wrong PIN'); return }
+  openAdminModal()
+})
+
+function openAdminModal(){
+  const modal = makeModal(`
+    <div class="modal-card">
+      <h3>Admin panel</h3>
+      <div class="admin-panel">
+        <div style="display:flex;gap:8px">
+          <button id="add-prod" class="btn">Add product</button>
+          <button id="manage-cat" class="btn ghost">Manage categories</button>
+          <button id="view-orders" class="btn ghost">View orders</button>
+          <button id="close" class="btn ghost">Close</button>
+        </div>
+        <div style="margin-top:8px;">
+          <div class="muted">Note: this admin is client-side for demo only. For production, build a server-side admin with authentication.</div>
+        </div>
+      </div>
+    </div>
+  `)
+
+  modal.querySelector('#close').addEventListener('click', ()=> modal.remove())
+  modal.querySelector('#add-prod').addEventListener('click', ()=>{
+    modal.remove()
+    openAddProductModal()
+  })
+  modal.querySelector('#manage-cat').addEventListener('click', ()=>{
+    modal.remove()
+    openManageCategories()
+  })
+  modal.querySelector('#view-orders').addEventListener('click', ()=>{
+    modal.remove()
+    openOrdersModal()
+  })
+}
+
+/* Add / Edit product */
+function openAddProductModal(editItem){
+  const isEdit = !!editItem
+  const modal = makeModal(`
+    <div class="modal-card">
+      <h3>${isEdit ? 'Edit' : 'Add'} product</h3>
+      <form id="prod-form">
+        <div class="row">
+          <input name="title" placeholder="Title" required value="${isEdit ? escapeHtml(editItem.title) : ''}" />
+          <input name="price" placeholder="Price" required type="number" step="0.01" value="${isEdit ? editItem.price : ''}" />
+        </div>
+        <div style="margin-top:8px">
+          <input name="category" placeholder="Category" required list="catlist" value="${isEdit ? escapeHtml(editItem.category) : ''}" />
+          <datalist id="catlist">${categories.map(c=>`<option value="${escapeHtml(c)}">`).join('')}</datalist>
+        </div>
+        <div style="margin-top:8px">
+          <input name="img" placeholder="Image URL (optional)" value="${isEdit ? escapeHtml(editItem.img) : ''}" />
+        </div>
+        <div style="margin-top:8px">
+          <input name="inventory" placeholder="Inventory" type="number" value="${isEdit ? (editItem.inventory || 0) : 0}" />
+        </div>
+        <div style="margin-top:8px">
+          <textarea name="desc" placeholder="Short description">${isEdit ? escapeHtml(editItem.desc || '') : ''}</textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px">
+          <button type="button" id="cancel" class="btn ghost">Cancel</button>
+          <button type="submit" class="btn">${isEdit ? 'Save' : 'Add'}</button>
+        </div>
+      </form>
+    </div>
+  `)
+  modal.querySelector('#cancel').addEventListener('click', ()=> modal.remove())
+  modal.querySelector('#prod-form').addEventListener('submit', (ev)=>{
+    ev.preventDefault()
+    const fm = new FormData(ev.target)
+    const item = {
+      id: isEdit ? editItem.id : uid('p'),
+      title: fm.get('title'),
+      price: parseFloat(fm.get('price') || 0),
+      category: fm.get('category'),
+      img: fm.get('img') || 'https://via.placeholder.com/600x400?text=Product',
+      desc: fm.get('desc'),
+      inventory: parseInt(fm.get('inventory') || 0)
+    }
+    if(isEdit){
+      products = products.map(p=> p.id === item.id ? item : p)
+    } else {
+      products.push(item)
+    }
+    // ensure category exists
+    if(!categories.includes(item.category)) { categories.push(item.category); saveJSON('proshop_categories_v1', categories); renderCategories() }
+    saveJSON(PRODUCTS_KEY, products)
+    modal.remove()
+    applyFilters()
+    toast(isEdit ? 'Product updated' : 'Product added')
+  })
+}
+
+/* Manage categories */
+function openManageCategories(){
+  const modal = makeModal(`
+    <div class="modal-card">
+      <h3>Categories</h3>
+      <div id="cat-list"></div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <input id="new-cat" placeholder="Add category" />
+        <button id="add-cat" class="btn">Add</button>
+        <button id="close" class="btn ghost">Close</button>
+      </div>
+    </div>
+  `)
+  const list = modal.querySelector('#cat-list')
+  function refresh(){ list.innerHTML = categories.map(c=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:6px;border-bottom:1px solid #f1f5f9"><div>${escapeHtml(c)}</div><div><button class="btn ghost" data-cat="${escapeHtml(c)}">Delete</button></div></div>`).join('') }
+  refresh()
+  modal.querySelector('#add-cat').addEventListener('click', ()=>{
+    const v = modal.querySelector('#new-cat').value.trim()
+    if(!v) return
+    if(!categories.includes(v)) categories.push(v)
+    saveJSON('proshop_categories_v1', categories)
+    renderCategories(); refresh(); modal.querySelector('#new-cat').value = ''
+  })
+  list.addEventListener('click', (e)=>{ const b = e.target.closest('button'); if(!b) return; const c = b.dataset.cat; categories = categories.filter(x=>x!==c); saveJSON('proshop_categories_v1', categories); renderCategories(); refresh() })
+  modal.querySelector('#close').addEventListener('click', ()=> modal.remove())
+}
+
+/* Orders modal */
+function openOrdersModal(){
+  const modal = makeModal(`
+    <div class="modal-card">
+      <h3>Orders</h3>
+      <div style="max-height:400px;overflow:auto" id="orders-list"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+        <button id="close" class="btn ghost">Close</button>
+        <button id="export" class="btn">Export CSV</button>
+      </div>
+    </div>
+  `)
+  const list = modal.querySelector('#orders-list')
+  function render(){
+    const html = orders.length === 0 ? '<div class="muted">No orders yet</div>' : orders.map(o=>{
+      return `<div style="border:1px solid #f1f5f9;padding:8px;border-radius:8px;margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between"><div><strong>${o.id}</strong> <span class="muted">(${new Date(o.createdAt).toLocaleString()})</span></div>
+        <div><strong>${fmt(o.total)}</strong></div></div>
+        <div class="muted">Customer: ${escapeHtml(o.name || '')} • ${escapeHtml(o.email || '')}</div>
+        <div style="margin-top:6px">Items: ${Object.values(o.items).map(i=>escapeHtml(i.title)+' x'+i.qty).join(', ')}</div>
+      </div>`
+    }).join('')
+    list.innerHTML = html
+  }
+  render()
+  modal.querySelector('#close').addEventListener('click', ()=> modal.remove())
+  modal.querySelector('#export').addEventListener('click', ()=>{
+    exportOrdersCSV()
+  })
+}
+
+/* ---------------------------
+   EXPORT ORDERS CSV
+   --------------------------- */
+function exportOrdersCSV(){
+  if(orders.length === 0){ alert('No orders to export'); return }
+  const rows = [['order_id','created_at','name','email','address','total','items']]
+  orders.forEach(o=>{
+    const items = Object.values(o.items).map(i=>`${i.title} x${i.qty}`).join(' | ')
+    rows.push([o.id, o.createdAt, o.name, o.email, o.address, o.total, items])
+  })
+  const csv = rows.map(r => r.map(field => `"${String(field || '').replace(/"/g,'""')}"`).join(',')).join('\n')
+  const blob = new Blob([csv], {type: 'text/csv'})
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a'); a.href = url; a.download = 'orders.csv'; a.click(); URL.revokeObjectURL(url)
+}
+
+/* ---------------------------
+   RESET / EXPORT DEMO HELPERS
+   --------------------------- */
+document.getElementById('clear-products').addEventListener('click', ()=>{
+  if(!confirm('Reset demo products to default?')) return
+  products = defaultProducts.slice()
+  categories = defaultCategories.slice()
+  saveJSON(PRODUCTS_KEY, products); saveJSON('proshop_categories_v1', categories)
+  renderCategories(); applyFilters(); toast('Products reset')
+})
+document.getElementById('clear-orders').addEventListener('click', ()=>{
+  if(!confirm('Clear saved orders?')) return
+  orders = []; saveJSON(ORDERS_KEY, orders); toast('Orders cleared')
+})
+document.getElementById('export-orders').addEventListener('click', exportOrdersCSV)
+
+/* ---------------------------
+   INIT RENDER & EVENTS
+   --------------------------- */
+renderProducts()
+renderCart()
+
+// view cart scroll-to
+document.getElementById('view-cart').addEventListener('click', ()=> document.getElementById('cart-panel').scrollIntoView({behavior:'smooth'}))
+
+// small helpers
+function makeModal(innerHTML){
+  const root = document.getElementById('modal-root')
+  const wrapper = document.createElement('div'); wrapper.className = 'modal'; wrapper.innerHTML = innerHTML
+  root.appendChild(wrapper)
+  return wrapper
+}
+
+function toast(msg, t=1800){
+  const el = document.createElement('div'); el.style.position='fixed'; el.style.left='50%'; el.style.transform='translateX(-50%)'; el.style.bottom='28px'; el.style.background='rgba(2,6,23,0.85)'; el.style.color='white'; el.style.padding='10px 14px'; el.style.borderRadius='10px'; el.style.zIndex=9999; el.textContent = msg
+  document.body.appendChild(el); setTimeout(()=> el.remove(), t)
+}
+
+function escapeHtml(s=''){ return String(s).replace(/[&<>"]/g, c=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])) }
+
+/* quick product reset/update hooks (demo admin) */
+function findProductIndex(id){ return products.findIndex(p=>p.id===id) }
+
+/* ---------------------------
+   ORDERS / CART PERSISTENCE
+   --------------------------- */
+saveJSON(PRODUCTS_KEY, products)
+saveJSON('proshop_categories_v1', categories)
+saveJSON(ORDERS_KEY, orders)
+saveJSON(CART_KEY, cart)
+
+/* ---------------------------
+   Small utilities used by UI
+   --------------------------- */
+// Add ability to edit product on long-press or double click (convenience)
+productsEl.addEventListener('dblclick', (e)=>{
+  // find product card button dataset id if double-clicked on element inside product
+  const btn = e.target.closest('button[data-id]')
+  if(!btn) return
+  const id = btn.dataset.id
+  const p = products.find(x=>x.id === id)
+  if(p){
+    const pin = prompt('Admin PIN to edit product')
+    if(pin === '1234') openAddProductModal(p)
+    else alert('Wrong PIN')
+  }
+})
+
+/* ---------------------------
+   Helper: build a prefilled whatsapp order for cart (manual)
+   --------------------------- */
+document.addEventListener('keydown', (e)=>{ if(e.key === 'w' && (e.ctrlKey || e.metaKey)) { // Ctrl/Cmd+W quick Whatsapp sample
+  if(Object.keys(cart).length === 0){ alert('Cart is empty'); return }
+  const order = { id: 'TMP' + Date.now(), name: '', address:'', items: cart, total: cartTotals().total }
+  const msg = buildWhatsAppMessage(order)
+  const phone = prompt('Vendor WhatsApp number (e.g. 233501234567)') || ''
+  const url = 'https://wa.me/' + encodeURIComponent(phone) + '?text=' + encodeURIComponent(msg)
+  window.open(url,'_blank')
+}})
+
+/* ---------------------------
+   Small helper escape: ensure UI shows beneath
+   --------------------------- */
+function escapeHtmlAttr(s=''){ return String(s).replace(/"/g,'&quot;') }
+
+/* ---------------------------
+   NOTES for production integration (comments)
+   ---------------------------
+   - Mobile Money: integrate with Flutterwave / Paystack or your bank's API.
+     On checkout, send order to your server (/api/create_order). Server creates payment session
+     and returns a payment url which you open from frontend. Server handles IPN/webhooks to
+     confirm payment status and update order status.
+
+   - WhatsApp orders: the wa.me link opens WhatsApp with prefilled message. For automation,
+     you can use WhatsApp Business API (requires registration) or a messaging API provider.
+
+   - Admin: this demo uses client-side admin PIN (not secure). In production, require
+     server-side auth (JWT/session) and a protected admin UI.
+
+   - Images: better store images on CDN or object storage (S3) for production.
+
+   - Orders: saved in localStorage here. Production must save to a real DB.
+
+   --------------------------- */
+  </script>
+</body>
+</html>
